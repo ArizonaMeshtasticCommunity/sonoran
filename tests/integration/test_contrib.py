@@ -215,3 +215,47 @@ def test_the_node_page_and_the_rf_layer_show_the_reading(  # type: ignore[no-unt
     (point,) = [item for item in layer if item["node_id"] == _id(ROUTER)]
     assert point["noise_floor_dbm"] == -104
     assert point["measured_by"]["location"] == "contrib-a"
+
+
+def test_a_node_that_keeps_not_answering_is_asked_less_often(  # type: ignore[no-untyped-def]
+    timescale_url, clean
+) -> None:
+    """The backoff issue (#10): 30 minutes, 6 hours, 24 hours; a reading resets it."""
+    _as_jobs(timescale_url, lambda s: store.store_status(s, A, _status(A, [(BASE, 1)], NOW), NOW))
+
+    def plan(at: datetime) -> list[store.NewJob]:
+        # The contributor still hears the node at `at`.
+        _as_jobs(timescale_url, lambda s: store.store_status(s, A, _status(A, [(BASE, 1)], at), at))
+        return _as_jobs(timescale_url, lambda s: store.plan_jobs(s, at))
+
+    def fail(job: store.NewJob) -> None:
+        _as_jobs(timescale_url, lambda s: store.expire_jobs(s, job.expires + timedelta(seconds=1)))
+
+    minute = timedelta(minutes=1)
+    # Round 1 at NOW fails: try again in 30 minutes.
+    (first,) = plan(NOW)
+    fail(first)
+    assert plan(NOW + 29 * minute) == []
+    round_2 = NOW + 30 * minute
+    (second,) = plan(round_2)
+    assert second.target == BASE
+
+    # Round 2 fails too: 6 hours.
+    fail(second)
+    assert plan(round_2 + timedelta(hours=6) - minute) == []
+    round_3 = round_2 + timedelta(hours=6)
+    (third,) = plan(round_3)
+
+    # Round 3 fails: 24 hours.
+    fail(third)
+    assert plan(round_3 + timedelta(hours=24) - minute) == []
+    round_4 = round_3 + timedelta(hours=24)
+    (fourth,) = plan(round_4)
+
+    # Round 4 answers. The node is back on its own hour.
+    received = round_4 + timedelta(seconds=30)
+    result = _result(fourth.job, A, BASE, received=received.isoformat(), sent=received.isoformat())
+    _as_jobs(timescale_url, lambda s: store.store_result(s, result, received))
+    assert plan(received + 59 * minute) == []
+    (fifth,) = plan(received + timedelta(hours=1))
+    assert fifth.target == BASE

@@ -151,6 +151,13 @@ purpose (revision 0003), and gets nothing here.
   request from each candidate, about one every 5 minutes, in one round.
   There is no cap on candidates per round yet: a cap needs a number
   with a source (AGENTS.md 3A.2).
+- **Backoff (#10).** When a target's rounds keep ending with no
+  reading, the next round waits longer: 30 minutes after 1 failed round
+  in a row, 6 hours after 2, 24 hours after 3, 48 hours after 4, then
+  double, up to **7 days**. A router never waits less than its 12
+  hours. A reading puts the target back on its interval. A maintainer
+  chose the schedule. The reply rate falls with each failed round, to
+  2-3% after 12 in a row (`docs/DECISIONS.md`, 2026-12-04).
 - **Airtime.** One job is one request and one answer. Each is relayed by
   the nodes between, so a target `n` hops away costs about `2n`
   transmissions or more, and a failed request can add a routing NAK.

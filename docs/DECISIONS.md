@@ -1701,3 +1701,84 @@ the menu, no preset line on a page, and Settings changes the map".
 
 **What would change it again.** A maintainer asking for a page to say
 which preset it shows.
+
+## 2026-12-04 — a node that keeps not answering is asked less often (#10)
+
+**Decided by a maintainer:** when a target's rounds keep ending with no
+reading, the next round waits longer. After 1 failed round in a row,
+30 minutes; after 2, 6 hours; after 3, 24 hours; after 4, 48 hours;
+then the wait doubles, up to 7 days. A router never waits less than its
+own 12 hours. A reading puts the target back on its interval (5.1 of
+`docs/design/contributors.md`). In the maintainer's words: "if 2 fail
+back to back after 30 minutes maybe try one more time after 6 hours if
+no back it off to 24 hours then 48 etc". The maintainer chose the
+7-day cap over 4 days and no cap, and kept routers at 12 hours or more
+("never faster than 12 with same back offs").
+
+| Failed rounds in a row | Base node waits | Router waits |
+|---|---|---|
+| 0 | 1 h (its interval) | 12 h (its interval) |
+| 1 | 30 min | 12 h |
+| 2 | 6 h | 12 h |
+| 3 | 24 h | 24 h |
+| 4 | 48 h | 48 h |
+| 5 | 96 h | 96 h |
+| 6 or more | 7 days | 7 days |
+
+**Measured.** Main, contributor east-mesa/upg3, every round from
+2026-11-18 to 2026-12-04: 5,004 jobs, 467 ok, 4,091 no reply, 424
+error, 20 expired. 113 targets never answered once, and they took
+about 1,750 of the jobs. The reply rate of a round, by the rounds in a
+row before it that ended with no reading:
+
+| Failed rounds in a row before | Rounds | Answered |
+|---|---|---|
+| 0 | 624 | 28.5% |
+| 1 | 417 | 18.5% |
+| 2 | 326 | 12.9% |
+| 3 | 271 | 10.7% |
+| 4 | 231 | 8.7% |
+| 5 | 205 | 5.4% |
+| 6–11 | 890 | 6.5% |
+| 12–23 | 982 | 3.1% |
+| 24–47 | 649 | 2.5% |
+| 48+ | 409 | 1.5% |
+
+```sql
+with r as (
+  select target, round_started, bool_or(outcome = 'ok') ok, count(*) jobs
+  from contrib_job where location = 'east-mesa' and outcome is not null
+  group by 1, 2),
+s as (
+  select *, sum(case when ok then 1 else 0 end) over (
+    partition by target order by round_started
+    rows between unbounded preceding and 1 preceding) okbefore
+  from r),
+g as (
+  select *, row_number() over (
+    partition by target, coalesce(okbefore, 0) order by round_started) - 1 k
+  from s)
+select k, count(*) rounds, count(*) filter (where ok) ok_rounds from g group by k;
+```
+
+Hops do not explain it. By the hops the contributor last heard each
+target at, 1 hop answered 5.9%, 2 hops 14.0%, 3 hops 15.8%, 4 hops
+10.2% and 5 hops 5.2%.
+
+**What it does not know.** Why a node does not answer: firmware with no
+answer to the request, no telemetry module, a PKI key mismatch, out of
+range, or switched off. The backoff is per target, not per contributor,
+so a second contributor that could reach the node waits too. The data
+is from one contributor in one part of the mesh.
+
+**What a reader loses.** A node that comes back after a long silence
+can wait up to a week for its next Local stats reading. A base node
+that misses once is asked again sooner than before (30 minutes, not
+an hour).
+
+**Held by** `tests/unit/test_contrib.py` (the schedule for a base node and
+a router, the cap, a round still moving to the next candidate) and
+`tests/integration/test_contrib.py::test_a_node_that_keeps_not_answering_is_asked_less_often`.
+
+**What would change it.** More contributors (a per-contributor backoff),
+or a measured reply rate after a long streak that is well above 3%.

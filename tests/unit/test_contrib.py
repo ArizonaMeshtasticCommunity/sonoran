@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
+from sonoran.contrib import dispatch
 from sonoran.contrib.dispatch import (
     JOB_WAIT,
     TARGET_ROLES,
@@ -362,3 +363,68 @@ def test_after_the_interval_a_new_round_starts_and_forgets_old_failures() -> Non
     started = NOW - timedelta(hours=2)
     jobs = [(B, "no_reply"), (A, "expired")]
     assert next_job(None, started, jobs, _heard((A, 2), (B, 1)), NOW, HOUR, set()) == (B, NOW)
+
+
+# --- Back off a node that keeps not answering --------------------------
+#
+# The claims are from the backoff issue (#10), in the maintainer's schedule:
+# after 1 failed round in a row, try again in 30 minutes; after 2, in
+# 6 hours; after 3, in 24 hours; after 4, in 48 hours; then double, up
+# to 7 days. A router never waits less than its own 12 hours. A reading
+# puts the node back on its own interval. The reply rates behind it are
+# in docs/DECISIONS.md, 2026-12-04.
+
+MINUTE = timedelta(minutes=1)
+ROUTER_HOURS = timedelta(hours=12)
+WEEK = timedelta(days=7)
+
+
+def test_a_base_node_follows_the_schedule() -> None:
+    waits = [dispatch.wait_after(HOUR, failed) for failed in range(9)]
+    expected = [HOUR, 30 * MINUTE] + [timedelta(hours=h) for h in (6, 24, 48, 96)] + [WEEK] * 3
+    assert waits == expected
+
+
+def test_a_router_never_waits_less_than_12_hours() -> None:
+    waits = [dispatch.wait_after(ROUTER_HOURS, failed) for failed in range(8)]
+    expected = [timedelta(hours=h) for h in (12, 12, 12, 24, 48, 96)] + [WEEK] * 2
+    assert waits == expected
+
+
+def test_the_wait_never_overflows_on_a_long_streak() -> None:
+    assert dispatch.wait_after(HOUR, 10_000) == WEEK
+
+
+def test_after_one_failed_round_a_base_node_is_tried_again_in_30_minutes() -> None:
+    jobs = [(B, "no_reply")]
+    candidates = _heard((B, 1))
+    early = NOW - 29 * MINUTE
+    assert next_job(None, early, jobs, candidates, NOW, HOUR, set(), failed_rounds=1) is None
+    due = NOW - 30 * MINUTE
+    assert next_job(None, due, jobs, candidates, NOW, HOUR, set(), failed_rounds=1) == (B, NOW)
+
+
+def test_after_two_failed_rounds_a_base_node_waits_6_hours() -> None:
+    jobs = [(B, "no_reply")]
+    candidates = _heard((B, 1))
+    early = NOW - timedelta(hours=5, minutes=59)
+    assert next_job(None, early, jobs, candidates, NOW, HOUR, set(), failed_rounds=2) is None
+    due = NOW - timedelta(hours=6)
+    assert next_job(None, due, jobs, candidates, NOW, HOUR, set(), failed_rounds=2) == (B, NOW)
+
+
+def test_a_long_streak_waits_a_week_not_more() -> None:
+    jobs = [(B, "no_reply")]
+    candidates = _heard((B, 1))
+    early = NOW - WEEK + MINUTE
+    assert next_job(None, early, jobs, candidates, NOW, HOUR, set(), failed_rounds=40) is None
+    due = NOW - WEEK
+    assert next_job(None, due, jobs, candidates, NOW, HOUR, set(), failed_rounds=40) == (B, NOW)
+
+
+def test_the_backoff_does_not_stop_a_round_moving_to_the_next_candidate() -> None:
+    """#181 still holds: inside a round, a failed job goes to the next one."""
+    started = NOW - timedelta(minutes=6)
+    candidates = _heard((A, 2), (B, 1))
+    got = next_job(None, started, [(B, "expired")], candidates, NOW, HOUR, set(), failed_rounds=5)
+    assert got == (A, started)
