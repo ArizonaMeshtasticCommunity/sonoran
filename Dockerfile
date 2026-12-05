@@ -8,13 +8,13 @@
 # what this is. The digest is what Docker pulls, so the tag cannot be
 # moved underneath us. It is the digest of the multi-arch index, so the
 # same line builds on amd64 and arm64 (the index also holds arm/v5,
-# arm/v7, 386, ppc64le, riscv64 and s390x). It holds Python 3.13.16.
+# arm/v7, 386, ppc64le, riscv64 and s390x). It holds Python 3.13.18.
 #
 # A security fix in the base image does not arrive on its own. Update
 # on purpose, in its own commit:
 #
 #   docker manifest inspect python:3.13-slim
-FROM python:3.13-slim@sha256:98ce6fb13b3803744fbca11434f00818f1e300e4e48a4f204e07b2c928b6218e AS base
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 
 ENV PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy
@@ -71,6 +71,14 @@ COPY src ./src
 # different version over a pinned one, which is the defect this file is
 # fixing.
 RUN uv pip install --system --no-cache --no-deps .
+
+# No pip in the image.
+#
+# uv installs everything above, and nothing runs pip at run time. The
+# base image's pip carries its own older copies of certifi, msgpack,
+# urllib3 and setuptools, which the app never loads. A scanner still
+# reports them against this image, so pip goes.
+RUN python -m pip uninstall --yes pip
 
 # Non-root user for security.
 #

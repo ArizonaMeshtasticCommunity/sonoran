@@ -212,6 +212,34 @@ async def plan_jobs(session: AsyncSession, now: datetime) -> list[NewJob]:
     )
     last_reading: dict[int, datetime] = {num: at for num, at in readings.all()}
 
+    # The rounds in a row, up to now, that ended with no reading: every
+    # round since the target's last reading in which every job finished
+    # and none was ok. A reading is never older than its job's round
+    # (`store_result`), so the round that brought it is not counted.
+    newest_reading = (
+        select(
+            LocalStatsMetrics.node_num.label("node_num"),
+            func.max(LocalStatsMetrics.time).label("at"),
+        )
+        .where(LocalStatsMetrics.node_num.in_(targets))
+        .group_by(LocalStatsMetrics.node_num)
+        .subquery()
+    )
+    failed_round = (
+        select(ContribJob.target.label("target"), ContribJob.round_started.label("started"))
+        .where(ContribJob.target.in_(targets))
+        .group_by(ContribJob.target, ContribJob.round_started)
+        .having(func.bool_and(ContribJob.outcome.is_not(None) & (ContribJob.outcome != "ok")))
+        .subquery()
+    )
+    failed_rows = await session.execute(
+        select(failed_round.c.target, func.count())
+        .outerjoin(newest_reading, newest_reading.c.node_num == failed_round.c.target)
+        .where(newest_reading.c.at.is_(None) | (failed_round.c.started > newest_reading.c.at))
+        .group_by(failed_round.c.target)
+    )
+    failed_rounds: dict[int, int] = {num: n for num, n in failed_rows.all()}
+
     latest_round = (
         select(ContribJob.target, func.max(ContribJob.round_started).label("started"))
         .where(ContribJob.target.in_(targets))
@@ -255,6 +283,7 @@ async def plan_jobs(session: AsyncSession, now: datetime) -> list[NewJob]:
             now,
             interval_for_role(roles[target]),
             busy,
+            failed_rounds.get(target, 0),
         )
         if choice is None:
             continue
