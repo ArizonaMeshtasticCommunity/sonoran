@@ -30,6 +30,7 @@ SKIPPED = {
     # Generated protobuf code.
     "meshtastic-static.js",
     "meshtastic-serial-proto.js",
+    "meshtastic-serial-static.js",
     "protobuf-runtime.js",
 }
 

@@ -70,5 +70,10 @@ def test_the_shared_names_are_derived_not_listed() -> None:
 
 
 def test_vendored_and_generated_code_is_left_alone() -> None:
-    for name in ("vendor/**", "meshtastic-serial-proto.js", "meshtastic-static.js"):
+    for name in (
+        "vendor/**",
+        "meshtastic-serial-proto.js",
+        "meshtastic-static.js",
+        "meshtastic-serial-static.js",
+    ):
         assert name in CONFIG, f"{name} is linted, and it is not ours to fix"

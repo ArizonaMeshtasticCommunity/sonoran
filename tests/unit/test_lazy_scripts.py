@@ -41,12 +41,22 @@ def test_the_config_checker_is_not_loaded_by_every_page() -> None:
         "protobuf.min.js",
         "js-yaml.min.js",
         "meshtastic-proto.js",
-        "meshtastic-serial-proto.js",
         "config-check.js",
     ):
         loaded = re.compile(rf"<script[^>]*src=\"[^\"]*/{re.escape(name)}")
         assert loaded.search(held), name
         assert not loaded.search(_outside_templates()), name
+
+
+def test_the_usb_descriptor_is_not_a_page_script() -> None:
+    """Nothing on the page may build protobuf types from it.
+
+    `Root.fromJSON` over this descriptor compiles code with
+    `new Function`, which the CSP refuses: "Connect a node by USB"
+    failed on its first click that way. The page imports the
+    pre-compiled `meshtastic-serial-static.js` instead.
+    """
+    assert "meshtastic-serial-proto.js" not in HTML
 
 
 def test_the_integrity_hashes_travel_with_the_scripts() -> None:

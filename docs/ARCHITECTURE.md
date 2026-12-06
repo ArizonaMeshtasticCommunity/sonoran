@@ -685,7 +685,8 @@ forbids that, so the schema is compiled ahead of time instead:
 | File | What it is |
 |------|------------|
 | `meshtastic-static.js` | The schema, compiled by `tools/generate_protobuf_static.sh`. Explicit encoders and decoders. Calls `Function` nowhere. |
-| `protobuf-runtime.js` | Hands the vendored protobuf runtime to the module above, which imports it by name. |
+| `meshtastic-serial-static.js` | The USB schema (`meshtastic-serial-proto.js`), compiled by the same script. Imported on the first "Connect a node by USB" click. Calls `Function` nowhere. |
+| `protobuf-runtime.js` | Hands the vendored protobuf runtime to the modules above, which import it by name. |
 
 `config-check.js` points `protobuf.Root.fromJSON` at those types, so the
 vendored parser reads a `.cfg` unchanged and the policy is left alone.

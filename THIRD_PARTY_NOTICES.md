@@ -46,7 +46,7 @@ Notes:
 
 | Source | Licence | Files here |
 |---|---|---|
-| [Meshtastic protobufs](https://github.com/meshtastic/protobufs), commit in `proto/UPSTREAM_REV.txt` | GPL-3.0 | `src/sonoran/meshtastic/*_pb2.py`, `src/sonoran/web/static/meshtastic-static.js`, `src/sonoran/web/static/meshtastic-serial-proto.js`, and `vendor/config-checker/js/protobuf/meshtastic-proto.js` |
+| [Meshtastic protobufs](https://github.com/meshtastic/protobufs), commit in `proto/UPSTREAM_REV.txt` | GPL-3.0 | `src/sonoran/meshtastic/*_pb2.py`, `src/sonoran/web/static/meshtastic-static.js`, `src/sonoran/web/static/meshtastic-serial-proto.js`, `src/sonoran/web/static/meshtastic-serial-static.js`, and `vendor/config-checker/js/protobuf/meshtastic-proto.js` |
 
 These files are under the same licence as Sonoran, so `LICENSE` covers
 them.

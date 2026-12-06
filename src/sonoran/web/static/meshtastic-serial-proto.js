@@ -11,9 +11,10 @@
  * FromRadio, MeshPacket or Data. That file is pinned upstream and
  * watched by vendor-pin.yml, so it is not ours to extend.
  *
- * Loaded with protobuf.js `Root.fromJSON`, which builds its
- * decoders reflectively. Nothing here calls `Function`, so the
- * page's `script-src` needs no `unsafe-eval`.
+ * The page does not load this. `Root.fromJSON` over it compiles
+ * code from strings, which the page's CSP refuses.
+ * tools/generate_protobuf_static.sh compiles it ahead of time
+ * into meshtastic-serial-static.js, which is what the page uses.
  */
 window.MeshtasticSerialProto = {
   "nested": {

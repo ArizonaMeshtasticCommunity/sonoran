@@ -4330,6 +4330,139 @@ async function main() {
   await nostore.close();
 
   /*
+   * "Connect a node by USB" under the page's own CSP.
+   *
+   * The first click failed with "Evaluating a string as JavaScript
+   * violates the following Content Security Policy directive because
+   * 'unsafe-eval' is not an allowed source of script". protobuf.js built
+   * the USB types with `Root.fromJSON`, whose first `lookupType`
+   * compiles code with `new Function`. The page now imports types
+   * compiled ahead of time (`meshtastic-serial-static.js`).
+   *
+   * There is no radio here, so `navigator.serial` is a fake node. It
+   * answers `want_config_id` with its node number and then
+   * `config_complete_id`, which is all a read needs to finish. An init
+   * script is not subject to the page's CSP, and everything the page
+   * itself runs is: this is the served policy, not a test one.
+   *
+   * The CONTROL: a string compiled by the page's own code must be
+   * refused, or a pass would prove nothing about the policy.
+   */
+  const usb = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await usb.addInitScript(() => {
+    const frame = (bytes) => new Uint8Array([0x94, 0xc3, bytes.length >> 8, bytes.length & 0xff, ...bytes]);
+    const varint = (value) => {
+      const out = [];
+      let rest = value >>> 0;
+      while (rest > 0x7f) { out.push((rest & 0x7f) | 0x80); rest >>>= 7; }
+      out.push(rest);
+      return out;
+    };
+    // ToRadio { want_config_id (3) } -> the id, read off the varint.
+    const wantedId = (bytes) => {
+      let at = 4;
+      if (bytes[at] !== 0x18) return null;
+      let value = 0;
+      let shift = 0;
+      for (at += 1; at < bytes.length; at += 1) {
+        value += (bytes[at] & 0x7f) * 2 ** shift;
+        if (!(bytes[at] & 0x80)) return value;
+        shift += 7;
+      }
+      return null;
+    };
+    const port = {
+      opened: false,
+      async open() { this.opened = true; },
+      async close() { this.opened = false; },
+      writable: new WritableStream({
+        write(bytes) {
+          const id = wantedId(bytes);
+          if (id === null) return;
+          // FromRadio { my_info (3) { my_node_num (1): 0xa038f6bc } }
+          port.queue.push(frame([0x1a, 0x06, 0x08, 0xbc, 0xed, 0xe3, 0x81, 0x0a]));
+          // FromRadio { config_complete_id (7): id }
+          port.queue.push(frame([0x38, ...varint(id)]));
+          if (port.wake) port.wake();
+        },
+      }),
+      queue: [],
+      wake: null,
+    };
+    port.readable = new ReadableStream({
+      async pull(controller) {
+        while (!port.queue.length) await new Promise((resolve) => { port.wake = resolve; });
+        controller.enqueue(port.queue.shift());
+      },
+    });
+    Object.defineProperty(Navigator.prototype, 'serial', {
+      configurable: true,
+      get() {
+        return { requestPort: async () => port, getPorts: async () => [port] };
+      },
+    });
+  });
+  await journey(usb, 'Connect a node by USB reads a node under the served CSP', async (page) => {
+    const violations = [];
+    page.on('console', (message) => {
+      if (/Content Security Policy|unsafe-eval/i.test(message.text())) violations.push(message.text());
+    });
+    const response = await page.goto(`${BASE}/#config`, { waitUntil: 'load' });
+    const policy = response.headers()['content-security-policy'] || '';
+    must(/script-src[^;]*'self'/.test(policy) && !policy.includes("'unsafe-eval'"),
+      `the served policy is not the production one: ${policy || 'none'}`);
+    const button = page.locator('[data-serial-connect]');
+    await button.waitFor({ state: 'visible', timeout: 30000 });
+
+    /*
+     * CONTROL: the page may not compile a string. Not tested with
+     * `Function` inside `page.evaluate`: CDP runs that with the policy
+     * bypassed. A string handed to `setTimeout` is compiled later by
+     * the page's own timer, under the page's own policy. In a page of
+     * its own, so the violation it logs is not counted as this
+     * journey's error.
+     */
+    const probe = await page.context().newPage();
+    await probe.goto(`${BASE}/#config`, { waitUntil: 'load' });
+    const refused = await probe.evaluate(() => new Promise((resolve) => {
+      document.addEventListener('securitypolicyviolation',
+        (event) => resolve(event.violatedDirective), { once: true });
+      // eslint-disable-next-line no-implied-eval
+      setTimeout('window.__sonoranCompiled = true', 0);
+      setTimeout(() => resolve(window.__sonoranCompiled ? 'compiled' : 'nothing'), 2000);
+    }));
+    await probe.close();
+    must(refused.startsWith('script-src'),
+      `a string compiled by the page was not refused (${refused}), so this run cannot see a CSP failure`);
+
+    await button.click();
+    // Done when the checker drew a result, or the status turned red.
+    const outcome = () => {
+      const node = document.querySelector('[data-page="config"]');
+      const status = node.querySelector('[data-serial-status]');
+      const result = node.querySelector('[data-config-result]');
+      return {
+        bad: status.classList.contains('bad'),
+        said: status.hidden ? '' : status.textContent,
+        drawn: result ? result.children.length : 0,
+      };
+    };
+    let got = await page.evaluate(outcome);
+    for (let tries = 0; tries < 60 && !got.bad && !got.drawn; tries += 1) {
+      await page.waitForTimeout(500);
+      got = await page.evaluate(outcome);
+    }
+    must(!got.bad, `the button failed: ${got.said}`);
+    must(!violations.length, `the console reported: ${violations[0]}`);
+    must(got.drawn > 0, `no check result was drawn after the read (status: "${got.said}")`);
+    const loaded = await page.evaluate(() => performance.getEntriesByType('resource')
+      .some((entry) => entry.name.includes('meshtastic-serial-static.js')));
+    must(loaded, 'the pre-compiled USB schema was never fetched, so the click did not reach it');
+    return `read the fake node; ${got.drawn} result blocks drawn`;
+  });
+  await usb.close();
+
+  /*
    * No update notice (#382). Logan saw "A new version of Sonoran is
    * available" after deploys. The notice followed the bytes of `/sw.js`,
    * which change with every deploy that changes a static file, and the
