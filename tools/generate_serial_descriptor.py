@@ -19,10 +19,13 @@ second copy to drift.
 The output is committed. Re-run it when the vendored Meshtastic
 protobufs move.
 
-**No `new Function` anywhere**, which is the constraint that shaped the
-existing `generate_protobuf_static.sh`: this dashboard's `script-src`
-carries no `unsafe-eval`, and protobuf.js's `Root.fromJSON` builds its
-decoders reflectively rather than by compiling strings.
+**The page does not load this file.** protobuf.js's `Root.fromJSON`
+looks reflective, but the first `lookupType` compiles a constructor with
+`new Function`, and this dashboard's `script-src` carries no
+`unsafe-eval`. "Connect a node by USB" failed on exactly that. So
+`tools/generate_protobuf_static.sh` compiles this descriptor ahead of
+time into `meshtastic-serial-static.js`, which is what the page imports.
+Re-run that script after this one.
 """
 
 import json
@@ -197,9 +200,10 @@ def main() -> None:
         " * FromRadio, MeshPacket or Data. That file is pinned upstream and\n"
         " * watched by vendor-pin.yml, so it is not ours to extend.\n"
         " *\n"
-        " * Loaded with protobuf.js `Root.fromJSON`, which builds its\n"
-        " * decoders reflectively. Nothing here calls `Function`, so the\n"
-        " * page's `script-src` needs no `unsafe-eval`.\n"
+        " * The page does not load this. `Root.fromJSON` over it compiles\n"
+        " * code from strings, which the page's CSP refuses.\n"
+        " * tools/generate_protobuf_static.sh compiles it ahead of time\n"
+        " * into meshtastic-serial-static.js, which is what the page uses.\n"
         " */\n"
         f"window.MeshtasticSerialProto = {body};\n",
         encoding="utf-8",

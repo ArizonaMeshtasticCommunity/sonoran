@@ -23,6 +23,8 @@
 import { ConfigParser } from './vendor/config-checker/js/parser.js';
 import { ConfigChecker } from './vendor/config-checker/js/checker.js';
 import { ConfigFixer } from './vendor/config-checker/js/fixer.js';
+// The community MQTT login, as hashes, for the checker's two MQTT login checks.
+import './mqtt-community.js';
 /* Ours, not upstream's: the vendored exporter writes a DeviceProfile
  * that `meshtastic --configure` does not read. See config-backup.js. */
 import { ConfigBackup } from './config-backup.js';
@@ -800,7 +802,7 @@ function wireSerial(page) {
       port = await navigator.serial.requestPort();
       $('[data-serial-disconnect]', page).hidden = false;
       say('Connecting…');
-      const { root, FromRadio, ToRadio } = await serialSchema();
+      const { FromRadio, ToRadio } = await serialSchema();
       const config = await readConfig(port, {
         decode: (bytes) => FromRadio.toObject(FromRadio.decode(bytes), { longs: Number }),
         encodeWantConfig: (id) =>
@@ -842,19 +844,37 @@ function wireSerial(page) {
   $('[data-serial-apply]', page).addEventListener('click', () => applySerial(page));
 }
 
-/** protobuf.js over the generated descriptor, built once. */
-let serialRoot = null;
-async function serialSchema() {
-  if (serialRoot) return serialRoot;
-  const pb = window.protobuf;
-  if (!pb) throw new Error('The protobuf library did not load, so USB is unavailable.');
-  const root = pb.Root.fromJSON(window.MeshtasticSerialProto);
-  serialRoot = {
-    root,
-    FromRadio: root.lookupType('meshtastic.FromRadio'),
-    ToRadio: root.lookupType('meshtastic.ToRadio'),
-  };
-  return serialRoot;
+/*
+ * The USB schema: encoders and decoders compiled ahead of time.
+ *
+ * This used to be `Root.fromJSON` over the descriptor, and
+ * the first `lookupType` builds a constructor with `new Function`. The
+ * page's `script-src` has no `unsafe-eval`, so "Connect a node by USB"
+ * failed on its first click with "Evaluating a string as JavaScript
+ * violates the following Content Security Policy directive". The
+ * policy is right; the reflective build was the bug.
+ *
+ * `meshtastic-serial-static.js` is the same descriptor compiled by
+ * `tools/generate_protobuf_static.sh`. It calls `Function` nowhere. It
+ * registers under its own root (`serial`), so it cannot replace the
+ * types `meshtastic-static.js` uses for file uploads, and it does not
+ * go through `Root.fromJSON`, which `ready()` above overrides.
+ *
+ * Loaded on the first USB click, not with the page: it is 1.4 MB
+ * before compression and most visitors never plug in a node.
+ */
+let serialTypes = null;
+function serialSchema() {
+  if (!serialTypes) {
+    serialTypes = import('./meshtastic-serial-static.js').then(({ meshtastic }) => ({
+      FromRadio: meshtastic.FromRadio,
+      ToRadio: meshtastic.ToRadio,
+      AdminMessage: meshtastic.AdminMessage,
+    }));
+    // A failed fetch must not stick: the next click tries again.
+    serialTypes.catch(() => { serialTypes = null; });
+  }
+  return serialTypes;
 }
 
 /**
@@ -972,8 +992,7 @@ async function applySerial(page) {
     const granted = navigator.serial.getPorts ? await navigator.serial.getPorts() : [];
     const port = granted.length === 1 ? granted[0] : await navigator.serial.requestPort();
     await port.open({ baudRate: 115200 });
-    const { root, ToRadio } = await serialSchema();
-    const AdminMessage = root.lookupType('meshtastic.AdminMessage');
+    const { AdminMessage, ToRadio } = await serialSchema();
     const nodeNum = state.config.myInfo && state.config.myInfo.myNodeNum;
     if (!nodeNum) {
       throw new Error('Read the node first: its node number is needed to address the change.');

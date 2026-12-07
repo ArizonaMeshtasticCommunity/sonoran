@@ -59,6 +59,7 @@ JS_SKIP = {
     "labels.js",
     "meshtastic-static.js",
     "meshtastic-serial-proto.js",
+    "meshtastic-serial-static.js",
     "protobuf-runtime.js",
     "serial-frames.js",
     "serial-read.js",
