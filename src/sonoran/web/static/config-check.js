@@ -23,6 +23,8 @@
 import { ConfigParser } from './vendor/config-checker/js/parser.js';
 import { ConfigChecker } from './vendor/config-checker/js/checker.js';
 import { ConfigFixer } from './vendor/config-checker/js/fixer.js';
+// The community MQTT login, as hashes, for the checker's two MQTT login checks.
+import './mqtt-community.js';
 /* Ours, not upstream's: the vendored exporter writes a DeviceProfile
  * that `meshtastic --configure` does not read. See config-backup.js. */
 import { ConfigBackup } from './config-backup.js';
