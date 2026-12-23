@@ -2208,6 +2208,11 @@ function homeBounds() {
   return bounds.isValid() ? bounds : null;
 }
 
+/** The site owner's switch for the Santa tracker, SANTA_TRACKER_ENABLED. */
+function santaAllowed() {
+  return Boolean(CONFIG.santa && CONFIG.santa.enabled);
+}
+
 function ensureMap() {
   if (mapState.map) return mapState.map;
   /*
@@ -2282,6 +2287,14 @@ function ensureMap() {
   mapState.stats = mapState.live.stats;
   installWatchMode(map);
   installMapKey(map);
+  // For fun, and off until the reader turns it on. See santa.js.
+  mapState.santa = SonoranSanta.create(map, {
+    enabled: santaAllowed(),
+    button: $('[data-map-santa]'),
+    reduced: () => { const motion = motionButton(); return Boolean(motion) && motion.getAttribute('aria-pressed') !== 'true'; },
+    // He has the view now, so the first fit to the nodes must not take it.
+    onFollow: () => { mapState.fitted = true; },
+  });
   return map;
 }
 
@@ -3872,6 +3885,8 @@ PAGES.map = async (page) => {
     const found = nodes.find((row) => row.node_id === wanted);
     const target = mapState.marks ? mapState.marks.get(wanted) : null;
     if (found && found.lat != null && found.lon != null) {
+      // A link to a node wins: stop following Santa, or he takes the map back.
+      mapState.santa.unfollow();
       map.setView([found.lat, found.lon], MAP_FOCUS_ZOOM);
       /*
        * Mark the node, rather than opening its popup.
@@ -11909,6 +11924,7 @@ const SETTING_WORDS = {
   units: { imperial: 'Miles and feet', metric: 'Kilometres and metres' },
   temperature: { fahrenheit: 'Fahrenheit', celsius: 'Celsius' },
   theme: { system: 'Follow my device', light: 'Light', dark: 'Dark' },
+  santa: { off: 'Off', on: 'On' },
 };
 
 /*
@@ -11918,6 +11934,7 @@ const SETTING_WORDS = {
 PAGES.unavailable = async () => {};
 
 PAGES.settings = async (page) => {
+  $('[data-santa-setting]', page).hidden = !santaAllowed();
   for (const group of $$('[data-setting]', page)) {
     drawSettingChoice(group);
   }
@@ -12018,6 +12035,8 @@ function applySetting(name, value, group) {
   if (!SonoranSettings.set(name, value)) return;
   drawSettingChoice(group);
   if (name === 'theme') applyTheme(value);
+  // The Santa tracker follows the setting itself, and changes no data.
+  else if (name === 'santa') return;
   // Everything else is a formatting change, so redrawing the page the
   // reader came from is enough -- and the settings page itself shows no
   // distances, so this is for when they navigate back.
@@ -12077,7 +12096,7 @@ function wirePresetFollow() {
    */
   if (window.SonoranSettings) {
     SonoranSettings.onChange((name) => {
-      if (name === 'theme') return;
+      if (name === 'theme' || name === 'santa') return;
       render(currentPage);
     });
   }

@@ -209,6 +209,12 @@ class Settings(BaseSettings):
     map_home_north: float = 37.1
     map_home_east: float = -108.9
 
+    # The Santa tracker on the live map, for fun, in December
+    # (`web/static/santa.js`). False takes away the button and the
+    # setting for everybody. True only offers it: each reader has it off
+    # until they turn it on. It asks no other site for anything.
+    santa_tracker_enabled: bool = True
+
     # Address search on the coverage planner (§6.5 of the UX plan).
     #
     # **This points at a third party, and it is the only setting here

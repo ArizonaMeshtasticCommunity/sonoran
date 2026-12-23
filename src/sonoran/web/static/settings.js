@@ -60,6 +60,12 @@ window.SonoranSettings = (function build() {
      * it again here, and a two-value toggle would lose that.
      */
     theme: { values: ['system', 'light', 'dark'], fallback: 'system' },
+    /*
+     * The Santa tracker on the live map (`santa.js`). Off until a reader
+     * turns it on: it moves the map, and nobody should have that happen
+     * without asking for it.
+     */
+    santa: { values: ['off', 'on'], fallback: 'off' },
   };
 
   const listeners = new Set();

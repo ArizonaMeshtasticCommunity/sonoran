@@ -33,6 +33,7 @@ from typing import Any
 from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import DecodeError, Message
 
+from sonoran.decode.node_names import clean_long_name, clean_short_name
 from sonoran.decode.payloads import DecodedPayload, ProtobufPayload, UnknownPayload
 from sonoran.meshtastic import mesh_pb2, mqtt_pb2, portnums_pb2
 
@@ -85,4 +86,14 @@ def stored_payload(decoded: DecodedPayload) -> dict[str, Any] | None:
         values.pop(name, None)
     if len(values) > MAX_JSON_FIELDS:
         return None
+    # Node info and a map report carry the names a node announces. They
+    # get the same cleaning as the node table, so the packet page cannot
+    # show a forged name that the node list does not.
+    for name, clean in (("long_name", clean_long_name), ("short_name", clean_short_name)):
+        if isinstance(values.get(name), str):
+            cleaned = clean(values[name])
+            if cleaned is None:
+                values.pop(name)
+            else:
+                values[name] = cleaned
     return values

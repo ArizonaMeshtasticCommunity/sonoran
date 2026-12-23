@@ -165,6 +165,7 @@ them all with a comment on each. The ones you are most likely to change:
 | `CORE_CHANNELS` | The channels this mesh claims as its own |
 | `MAP_HOME_NORTH`, `MAP_HOME_SOUTH`, `MAP_HOME_EAST`, `MAP_HOME_WEST` | The area the map opens on, and the limit of address search |
 | `MAP_TILE_URL`, `MAP_TILE_ATTRIBUTION` | The basemap |
+| `SANTA_TRACKER_ENABLED` | Offer the Santa tracker on the live map in December. Each reader has it off until they turn it on |
 | `STORE_TEXT_MESSAGES` | Set true to keep text message bodies (a privacy decision) |
 | `RADIO_OVERRIDES_PATH` | The file naming each node's antenna, mast, and power |
 | `COVERAGE_*` | The coverage job: how often, how far, how many workers |

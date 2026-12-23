@@ -1782,3 +1782,28 @@ a router, the cap, a round still moving to the next candidate) and
 
 **What would change it.** More contributors (a per-contributor backoff),
 or a measured reply rate after a long streak that is well above 3%.
+
+## 2026-12-23 — a Santa tracker on the live map
+
+**Decided by a maintainer:** the live map can show Santa at Christmas,
+for fun. In the maintainer's words: "make sure its a setting you
+enable", "once enabled you follow santa where he is", "with an eta to
+az", and "an app level enable and disable in settings".
+
+- **Two switches.** `SANTA_TRACKER_ENABLED` is for the site owner. The
+  `santa` setting is for each reader, and it is off by default.
+- **No request to another site.** NORAD publishes no API that we found.
+  The service of Google's Santa Tracker has no documentation, and a call
+  from the browser would give it the reader's address. The
+  Content-Security-Policy blocks such a call.
+- **He is where Google has him.** `vendor/santa/route.js` holds the 420
+  stops and times of Google Santa Tracker, read on 2026-12-23. The first
+  version put him where it is midnight by the sun, up to 2 hours from
+  Google, and a reader with both open saw two Santas. The maintainer
+  chose to match Google. He is in Phoenix at 2:16 AM and in Tucson at
+  2:22 AM on December 25, Arizona time. NORAD has its own times.
+- **Sources.** The route has no stated licence. We hold only the names,
+  the positions and the times. `vendor/santa/PROVENANCE.md` has the
+  source, its checksum and what to do if Google asks.
+- **It is not mesh data.** The panel says so, he is in no count, and he
+  does not take a tap that is meant for a node.

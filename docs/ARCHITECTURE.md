@@ -614,7 +614,7 @@ coverage job (`coverage/sites.py::engine_params`) and the calibration
 - Job: the user interface.
 - Static HTML, CSS, and JavaScript files. There is no build step.
 - Files: `index.html`, `app.css`, `app.js`, `glossary.js`, `map-defaults.js`,
-  `node-sheet.js`, `map-live.js`, `map-watch.js`, `planner.js`, `planner-params.js`,
+  `node-sheet.js`, `map-live.js`, `map-watch.js`, `santa.js`, `planner.js`, `planner-params.js`,
   `planner.worker.js`, `config-check.js`, `meshtastic-static.js`,
   `gaps.js`, `siting.js`,
   `protobuf-runtime.js`, and `vendor/`.
@@ -815,6 +815,15 @@ into the overlay rather than copying them, so there is one preset
 picker and one feed renderer. The preset name, the node scope, the
 honesty counter, the replay lag and the OpenStreetMap attribution never
 hide.
+
+`santa.js` is the Santa tracker, for fun, from December 1 until one day
+after he lands. It works out his position from the clock and from the
+stops of Google Santa Tracker, in `vendor/santa/route.js`, so he is in
+the same place on both. It makes no request, and nothing in it is mesh
+data. `SANTA_TRACKER_ENABLED=false` takes it away for everybody. When it
+is allowed, the `santa` setting of each reader is off until they turn it
+on. While it follows Santa it moves the map; a drag, or a link to a node,
+stops that.
 
 Every chart can go full screen, and the control comes from `chart()` in
 `app.js` rather than from the eleven call sites, so no chart can be

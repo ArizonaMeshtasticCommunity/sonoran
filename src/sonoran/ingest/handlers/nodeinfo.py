@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sonoran.db.models import Node
+from sonoran.decode.node_names import clean_long_name, clean_short_name
 from sonoran.ingest.handlers.context import HandlerContext
 
 
@@ -65,8 +66,10 @@ async def store_nodeinfo(session: AsyncSession, message: Message, context: Handl
     values = {
         "node_num": context.from_node_num,
         "node_id": user.id or f"!{context.from_node_num:08x}",
-        "long_name": user.long_name or None,
-        "short_name": user.short_name or None,
+        # Anybody who can publish to the broker can send any name. Remove
+        # invisible characters and cut to the firmware limit.
+        "long_name": clean_long_name(user.long_name),
+        "short_name": clean_short_name(user.short_name),
         "hw_model": _enum_name(message, "hw_model"),
         # Never NULL: a node that introduced itself has a role, and
         # zero is CLIENT rather than silence (#197).

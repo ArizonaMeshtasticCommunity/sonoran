@@ -535,6 +535,13 @@
                 encoded in motion alone, so both states read the same.
               -->
               <button type="button" class="toggle" data-map-motion data-no-refresh aria-pressed="true">Motion</button>
+              <!--
+                The Santa tracker, for fun (`santa.js`). Hidden until the
+                script finds that it is December and that the site owner
+                allows it. It is the same setting as the one on the
+                Settings page, and it changes no data on the map.
+              -->
+              <button type="button" class="toggle" data-map-santa data-no-refresh aria-pressed="false" hidden>&#x1F385; Santa</button>
               <button type="button" class="toggle" data-live aria-pressed="true">Live</button>
             </div>
           </div>
@@ -2342,6 +2349,14 @@
                    data-setting="theme"></div>
             </div>
 
+            <!-- Shown by app.js only when SANTA_TRACKER_ENABLED is true. -->
+            <div class="panel" data-santa-setting hidden>
+              <h3>Santa tracker</h3>
+              <p class="sub">Follow Santa on the live map from December 24, with a countdown to Arizona. Just for fun.</p>
+              <div class="settings-choice" role="radiogroup" aria-label="Santa tracker"
+                   data-setting="santa"></div>
+            </div>
+
             <!--
               Every modem preset, and several at once (#383). This is the
               only place to change them: the menu's switch is gone, at
@@ -2479,6 +2494,8 @@
     -->
     <script src="static/map-live.js?v=__SONORAN_ASSET_VERSION__"></script>
     <script src="static/map-watch.js?v=__SONORAN_ASSET_VERSION__"></script>
+    <script src="static/vendor/santa/route.js?v=__SONORAN_ASSET_VERSION__"></script>
+    <script src="static/santa.js?v=__SONORAN_ASSET_VERSION__"></script>
     <!--
       The parts of the site this deployment hides (HIDDEN_SECTIONS).
       Before tab-bar.js: a hidden page leaves the menu before the phone

@@ -129,9 +129,9 @@ def test_every_setting_has_a_default_and_a_closed_set_of_values() -> None:
     control can reach and the reader cannot undo."""
     settings = _code("settings.js")
     block = settings[settings.index("const FIELDS = {") : settings.index("};")]
-    for name in ("units", "temperature", "theme"):
+    for name in ("units", "temperature", "theme", "santa"):
         assert f"{name}: {{ values:" in block, f"{name} has no declared values"
-    assert block.count("fallback:") == 3, "a setting has no default"
+    assert block.count("fallback:") == 4, "a setting has no default"
 
 
 def test_the_settings_page_exists_and_is_reachable() -> None:
@@ -210,7 +210,7 @@ def test_the_comment_stripper_leaves_the_page_itself() -> None:
     "this sentence is gone" assertion pass on an empty string.
     """
     section = _settings_section()
-    assert section.count('data-setting="') == 3, "the stripper took the controls with the comments"
+    assert section.count('data-setting="') == 4, "the stripper took the controls with the comments"
     assert "Sensors report in Celsius" in section, "the stripper took the prose as well"
     assert "Be critical" not in section, "comments are leaking through"
 
