@@ -565,6 +565,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # control, and a probe request would put an empty query in
             # the log of a deployment that has the feature switched off.
             "geocode": {"enabled": bool(settings.geocode_url.strip())},
+            # Whether readers are offered the Santa tracker (`santa.js`).
+            "santa": {"enabled": settings.santa_tracker_enabled},
             # What the coverage page needs to hand somebody an embed
             # snippet, and to tell them the truth about whether it will
             # work. Three things can each stop an embed dead, and all

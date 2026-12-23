@@ -1782,3 +1782,26 @@ a router, the cap, a round still moving to the next candidate) and
 
 **What would change it.** More contributors (a per-contributor backoff),
 or a measured reply rate after a long streak that is well above 3%.
+
+## 2026-12-23 — a Santa tracker on the live map
+
+**Decided by a maintainer:** the live map can show Santa at Christmas,
+for fun. In the maintainer's words: "make sure its a setting you
+enable", "once enabled you follow santa where he is", "with an eta to
+az", and "an app level enable and disable in settings".
+
+- **Two switches.** `SANTA_TRACKER_ENABLED` is for the site owner. The
+  `santa` setting is for each reader, and it is off by default.
+- **No request to another site.** NORAD publishes no API that we found.
+  The service of Google's Santa Tracker has no documentation, and a call
+  from the browser would give it the reader's address. The
+  Content-Security-Policy blocks such a call.
+- **His position is a rule, not data.** He is where it is midnight by
+  the sun, 15 degrees of longitude each hour. So the schedule has no
+  numbers of its own. He is over Tucson at 12:23 AM, Flagstaff at
+  12:26 AM and Phoenix at 12:28 AM on December 25, Arizona time.
+- **Sources.** The positions of the stops: Natural Earth, 1:50m populated
+  places, public domain, commit `117488dc`. The takeoff at 10:00 UTC on
+  December 24: the time that Google's Santa Tracker gave for 2026.
+- **It is not mesh data.** The panel says so, he is in no count, and he
+  does not take a tap that is meant for a node.

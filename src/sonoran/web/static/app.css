@@ -3900,6 +3900,30 @@ th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
 .map-key .legend { margin: 0; }
 .map-shell.watch .map-key { display: none; }
 
+/* The Santa tracker (santa.js). For fun, in December. */
+.santa-panel {
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  border: 1px solid var(--line); border-radius: .5rem;
+  width: min(15rem, calc(100vw - 7.5rem)); padding: .45rem .7rem;
+  font-size: .8rem; color: var(--text);
+  backdrop-filter: blur(6px);
+}
+/* Above the map credit, which must stay readable. */
+.leaflet-bottom .santa-panel { margin-bottom: 1.6rem; }
+/* Full screen on a phone: the traffic list is in that corner. */
+.map-shell.watch .leaflet-bottom .santa-panel { display: none; }
+.santa-panel p { margin: 0 0 .3rem; }
+.santa-panel p:empty { display: none; }
+.santa-title, .santa-eta { font-weight: 650; }
+.santa-panel .santa-note { margin: 0; color: var(--muted); font-size: max(.72rem, var(--text-floor)); }
+.santa-action {
+  margin: .1rem 0 .4rem; padding: .3rem .7rem; font: inherit; cursor: pointer;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--muted); border-radius: .4rem;
+}
+.santa-action[hidden] { display: none; }
+/* A pale edge, so the red sleigh shows on a light map and on a dark one. */
+.santa-marker img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px #fff); }
+
 /* Leaderboards (#60). The wrapper is not a panel, so it takes the
  * whole row itself; `.panel.span-2` would not reach it. */
 .leaderboards-wrap { grid-column: 1 / -1; }
@@ -4574,6 +4598,7 @@ th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
   .chart-expand { min-height: 2.75rem; }
   /* Padding rather than flex: a flex `summary` loses its disclosure
      triangle, which is the only sign the Key opens. */
+  .santa-action { min-height: 2.75rem; }
   .map-key summary { min-height: 2.75rem; padding-block: .75rem; box-sizing: border-box; }
   .reaction > summary { min-height: 2.75rem; }
   .nav-toggle { min-width: 2.75rem; justify-content: center; }
