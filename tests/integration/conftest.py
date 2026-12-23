@@ -19,7 +19,7 @@ from testcontainers.postgres import PostgresContainer
 # holds the three to one value.
 TIMESCALE_IMAGE = (
     "timescale/timescaledb-ha:pg17"
-    "@sha256:e77fc7a0395b63a89d27b8b5043abcc7e8120576429ea9a470977d4bed3d0261"
+    "@sha256:c2ae222e787ab773646b332f5bae9530eaaee23506623aa040f74d07fe9b8a42"
 )
 
 # The database's files go to RAM. The container is thrown away when the

@@ -9,7 +9,7 @@
 # tests/integration/conftest.py). `pg17` is a moving tag. The digest is
 # the multi-arch index (amd64 and arm64). Update all of them together,
 # in their own commit. test_ci_database_image.py holds them to one value.
-FROM timescale/timescaledb-ha:pg17@sha256:e77fc7a0395b63a89d27b8b5043abcc7e8120576429ea9a470977d4bed3d0261
+FROM timescale/timescaledb-ha:pg17@sha256:c2ae222e787ab773646b332f5bae9530eaaee23506623aa040f74d07fe9b8a42
 
 COPY --chmod=755 tools/db_backup_scheduled.sh /usr/local/bin/sonoran-backup
 

@@ -422,3 +422,50 @@ services:
 Roll back: the older code ignores the column and the tiles. The
 migration's downgrade drops the column and its values. The tiles stay
 on disk until you remove `<COVERAGE_CACHE_DIR>/all/`.
+
+## 12. Upgrade notes: TimescaleDB 2.32.3 and PostgreSQL 17.12
+
+The database image moves to `pg17.12-ts2.32.3`. The data directory stays
+as it is, because PostgreSQL 17 stays the major version. No migration is
+in this change. But the database needs one command by hand.
+
+**Run the command immediately after the container starts.** On PostgreSQL
+17.12, a TimescaleDB release before 2.32.1 makes every background job
+fail: compression, retention and the continuous aggregates. The image
+starts with the TimescaleDB version that the database already has, until
+you update the extension.
+
+1. Make a backup, and make sure that it is good (`docs/DATABASE.md` 9).
+   TimescaleDB cannot go back to an older version. To go back, you must
+   restore this backup.
+2. Stop the services that write to the database, and start the new image:
+
+   ```bash
+   docker compose stop web ingest jobs rf-ingest contrib backup
+   docker compose up -d --no-deps timescaledb
+   ```
+
+3. When the database accepts connections, update the extension. `-X` is
+   necessary: it stops a `.psqlrc` from loading the old version first.
+
+   ```bash
+   docker compose exec timescaledb \
+     psql -X -U postgres -d azmsh -c "ALTER EXTENSION timescaledb UPDATE"
+   ```
+
+   Do the same in each other database that has the extension:
+   `postgres`, and `template1` if it has it.
+4. Update the toolkit, if the database has it:
+   `ALTER EXTENSION timescaledb_toolkit UPDATE`.
+5. Build the backup image again, because it uses the database image. Then
+   start everything: `docker compose build backup`, and
+   `docker compose up -d`.
+6. Check the jobs after some minutes. No row is the good answer:
+
+   ```sql
+   SELECT job_id, proc_name, last_run_status FROM timescaledb_information.job_stats
+   JOIN timescaledb_information.jobs USING (job_id) WHERE last_run_status <> 'Success';
+   ```
+
+Source: the TimescaleDB 2.32.1 release notes,
+https://github.com/timescale/timescaledb/releases/tag/2.32.1.

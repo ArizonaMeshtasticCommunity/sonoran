@@ -90,11 +90,14 @@ services:
     # one value. Update all of them together, in their own commit.
     #
     # Before you deploy an older digest than the one a database has run,
-    # check the extension version. This image holds TimescaleDB 2.30.2
+    # check the extension version. This image holds TimescaleDB 2.32.3
     # and every older 2.x release, and it cannot load a newer one:
     #
     #   SELECT extversion FROM pg_extension WHERE extname = 'timescaledb';
-    image: timescale/timescaledb-ha:pg17@sha256:e77fc7a0395b63a89d27b8b5043abcc7e8120576429ea9a470977d4bed3d0261
+    #
+    # Before you deploy a newer digest, read docs/DEPLOY.md 12. The
+    # database needs ALTER EXTENSION immediately after the image starts.
+    image: timescale/timescaledb-ha:pg17@sha256:c2ae222e787ab773646b332f5bae9530eaaee23506623aa040f74d07fe9b8a42
     restart: unless-stopped
     logging: *logging
     networks:
