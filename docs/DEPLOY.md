@@ -438,14 +438,23 @@ you update the extension.
 1. Make a backup, and make sure that it is good (`docs/DATABASE.md` 9).
    TimescaleDB cannot go back to an older version. To go back, you must
    restore this backup.
-2. Stop the services that write to the database, and start the new image:
+2. Make sure that Compose uses the new image. An `image:` line in your
+   `docker-compose.override.yml` wins over the digest in the base file, and
+   then the old image starts again with no error. This command must show
+   the same digest as `docker-compose.yml`:
+
+   ```bash
+   docker compose config | grep timescaledb-ha
+   ```
+
+3. Stop the services that write to the database, and start the new image:
 
    ```bash
    docker compose stop web ingest jobs rf-ingest contrib backup
    docker compose up -d --no-deps timescaledb
    ```
 
-3. When the database accepts connections, update the extension. `-X` is
+4. When the database accepts connections, update the extension. `-X` is
    necessary: it stops a `.psqlrc` from loading the old version first.
 
    ```bash
@@ -455,12 +464,12 @@ you update the extension.
 
    Do the same in each other database that has the extension:
    `postgres`, and `template1` if it has it.
-4. Update the toolkit, if the database has it:
+5. Update the toolkit, if the database has it:
    `ALTER EXTENSION timescaledb_toolkit UPDATE`.
-5. Build the backup image again, because it uses the database image. Then
+6. Build the backup image again, because it uses the database image. Then
    start everything: `docker compose build backup`, and
    `docker compose up -d`.
-6. Check the jobs after some minutes. No row is the good answer:
+7. Check the jobs after some minutes. No row is the good answer:
 
    ```sql
    SELECT job_id, proc_name, last_run_status FROM timescaledb_information.job_stats
