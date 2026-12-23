@@ -817,8 +817,9 @@ honesty counter, the replay lag and the OpenStreetMap attribution never
 hide.
 
 `santa.js` is the Santa tracker, for fun, from December 1 until one day
-after he lands. It works out his position from the clock: he is where it
-is midnight by the sun. It makes no request, and nothing in it is mesh
+after he lands. It works out his position from the clock and from the
+stops of Google Santa Tracker, in `vendor/santa/route.js`, so he is in
+the same place on both. It makes no request, and nothing in it is mesh
 data. `SANTA_TRACKER_ENABLED=false` takes it away for everybody. When it
 is allowed, the `santa` setting of each reader is off until they turn it
 on. While it follows Santa it moves the map; a drag, or a link to a node,

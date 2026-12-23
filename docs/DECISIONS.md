@@ -1796,12 +1796,14 @@ az", and "an app level enable and disable in settings".
   The service of Google's Santa Tracker has no documentation, and a call
   from the browser would give it the reader's address. The
   Content-Security-Policy blocks such a call.
-- **His position is a rule, not data.** He is where it is midnight by
-  the sun, 15 degrees of longitude each hour. So the schedule has no
-  numbers of its own. He is over Tucson at 12:23 AM, Flagstaff at
-  12:26 AM and Phoenix at 12:28 AM on December 25, Arizona time.
-- **Sources.** The positions of the stops: Natural Earth, 1:50m populated
-  places, public domain, commit `117488dc`. The takeoff at 10:00 UTC on
-  December 24: the time that Google's Santa Tracker gave for 2026.
+- **He is where Google has him.** `vendor/santa/route.js` holds the 420
+  stops and times of Google Santa Tracker, read on 2026-12-23. The first
+  version put him where it is midnight by the sun, up to 2 hours from
+  Google, and a reader with both open saw two Santas. The maintainer
+  chose to match Google. He is in Phoenix at 2:16 AM and in Tucson at
+  2:22 AM on December 25, Arizona time. NORAD has its own times.
+- **Sources.** The route has no stated licence. We hold only the names,
+  the positions and the times. `vendor/santa/PROVENANCE.md` has the
+  source, its checksum and what to do if Google asks.
 - **It is not mesh data.** The panel says so, he is in no count, and he
   does not take a tap that is meant for a node.

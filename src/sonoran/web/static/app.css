@@ -3922,6 +3922,7 @@ th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
 }
 .santa-action[hidden] { display: none; }
 /* A pale edge, so the red sleigh shows on a light map and on a dark one. */
+.santa-marker.santa-east img { transform: scaleX(-1); }
 .santa-marker img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px #fff); }
 
 /* Leaderboards (#60). The wrapper is not a panel, so it takes the

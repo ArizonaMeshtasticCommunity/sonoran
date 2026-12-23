@@ -60,7 +60,7 @@ them.
 | APRS device names (aprs-deviceid `tocalls.yaml`) | CC BY-SA 2.0 | `src/sonoran/web/static/vendor/aprs/aprs-tables.js` | the same file |
 | APRS symbol icons (aprs-symbols) | released "to the APRS community ... for free" | `src/sonoran/web/static/vendor/aprs/aprs-symbols-24-*.png` | the same file. Some icons are copies of company logos, which their owners hold |
 | Santa in his sleigh, from Google Santa Tracker | CC BY 4.0 | `src/sonoran/web/static/vendor/santa/sleigh-w.svg` | `src/sonoran/web/static/vendor/santa/PROVENANCE.md` |
-| Positions of cities, from Natural Earth | public domain | in `src/sonoran/web/static/santa.js` | the comment at `STOPS` |
+| Santa's stops and times, from Google Santa Tracker | none stated | `src/sonoran/web/static/vendor/santa/route.js` | the same file |
 
 Each of these is data that the code reads. Its licence covers that data
 only, and does not change the licence of the code.

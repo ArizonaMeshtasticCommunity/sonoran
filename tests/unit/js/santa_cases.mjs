@@ -2,16 +2,19 @@
  * The Santa tracker: where he is, when he reaches Arizona, and that he
  * stays off until a reader asks for him.
  *
- * The expected times come from the rule, worked out by hand here: at
- * longitude L, midnight by the sun is 24 h x (180 - L) / 360 after it is
- * midnight at 180 E, which is 12:00 UTC on December 24.
+ * The expected times are Google Santa Tracker's own, read from its route
+ * on 2026-12-23 (`vendor/santa/PROVENANCE.md`): takeoff at 10:00 UTC on
+ * December 24, Phoenix at 09:16 UTC and Tucson at 09:22 UTC on December
+ * 25, home at 11:00 UTC, and one minute at each stop.
  */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const SRC = readFileSync(
-  new URL('../../../src/sonoran/web/static/santa.js', import.meta.url), 'utf8',
+const read = (name) => readFileSync(
+  new URL(`../../../src/sonoran/web/static/${name}`, import.meta.url), 'utf8',
 );
+const ROUTE = read('vendor/santa/route.js');
+const SRC = read('santa.js');
 
 let failed = 0;
 const eq = (name, got, want) => {
@@ -43,7 +46,7 @@ function load({ setting = 'off' } = {}) {
   });
   const L = {
     divIcon: (options) => options,
-    marker: (at, options) => layer({ kind: 'marker', at, options, setLatLng(p) { this.at = p; } }),
+    marker: (at, options) => layer({ kind: 'marker', at, options, setLatLng(p) { this.at = p; }, setIcon(i) { this.options.icon = i; } }),
     polyline: (at, options) => layer({ kind: 'trail', at, options, setLatLngs(p) { this.at = p; } }),
     Control: {
       extend: (spec) => function Made() {
@@ -72,6 +75,7 @@ function load({ setting = 'off' } = {}) {
     clearInterval: (id) => timers.delete(id),
   };
   vm.createContext(sandbox);
+  new vm.Script(ROUTE).runInContext(sandbox);
   new vm.Script(SRC).runInContext(sandbox);
   const map = {
     handlers: {}, views: [], center: { lat: 34, lng: -111.5 }, zoom: 7, width: 800,
@@ -102,32 +106,45 @@ function load({ setting = 'off' } = {}) {
 const at = (text) => Date.parse(text);
 const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(' ');
 
+/** The angle between two places as seen from the middle of the earth. */
+const apart = (a, b) => {
+  const rad = Math.PI / 180;
+  const c = Math.sin(a.lat * rad) * Math.sin(b.lat * rad)
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((a.lon - b.lon) * rad);
+  return Math.acos(Math.min(1, Math.max(-1, c))) / rad;
+};
+
 // --- the route -------------------------------------------------------
 {
   const { S } = load();
-  const longitudes = S.STOPS.map((stop) => stop.lon);
-  eq('the stops run west, so he never turns back',
-    longitudes, [...longitudes].sort((a, b) => b - a));
-  eq('every stop is a real place on the map',
-    S.STOPS.filter((s) => !(Math.abs(s.lat) < 85 && Math.abs(s.lon) <= 180 && s.name && s.region)), []);
+  eq('all of the 420 stops are here', S.STOPS.length, 420);
+  eq('every stop has a name and a real position',
+    S.STOPS.filter((s) => !(Math.abs(s.lat) < 85.05 && Number.isFinite(s.lon) && s.name && s.region)), []);
+  const times = S.STOPS.map((stop) => stop.minute);
+  eq('the stops are in the order of time', times, [...times].sort((a, b) => a - b));
   eq('he visits these places in Arizona',
-    S.STOPS.filter((s) => s.region === 'Arizona').map((s) => s.name), ['Tucson', 'Flagstaff', 'Phoenix']);
+    S.STOPS.filter((s) => s.region === 'Arizona').map((s) => s.name), ['Phoenix', 'Tucson']);
+  let widest = 0;
+  for (let n = 1; n < S.STOPS.length; n += 1) {
+    widest = Math.max(widest, Math.abs(S.STOPS[n].lon - S.STOPS[n - 1].lon));
+  }
+  eq('no hop goes the long way round the world', widest < 180, true);
 }
 
 // --- when he is where ------------------------------------------------
 {
   const { S } = load();
-  // Phoenix, 112.07 W: 24 x 292.07 / 360 = 19.4713 h after noon UTC.
-  const phoenix = S.STOPS.find((s) => s.name === 'Phoenix');
-  near('he is over Phoenix at 12:28 AM on December 25, Arizona time',
-    S.timeAt(phoenix, 2026), at('2026-12-25T07:28:17Z'), 30_000);
-  const there = S.where(at('2026-12-25T07:28:17Z'));
-  near('and the marker is on Phoenix then (latitude)', there.lat, 33.54, 0.1);
-  near('and the marker is on Phoenix then (longitude)', there.lon, -112.07, 0.1);
-  // Greenwich: 180 / 360 x 24 h = 12 h, so midnight UTC.
-  near('at midnight UTC he is on the Greenwich meridian',
-    S.where(at('2026-12-25T00:00:00Z')).lon, 0, 0.1);
+  const there = S.where(at('2026-12-25T09:16:30Z'));
+  near('he is in Phoenix at 2:16 AM Arizona time (latitude)', there.lat, 33.45, 0.1);
+  near('he is in Phoenix at 2:16 AM Arizona time (longitude)', there.lon, -112.07, 0.1);
+  eq('and he is stopped there', there.stopped, true);
+  eq('six minutes later he is in Tucson', S.where(at('2026-12-25T09:22:30Z')).last.name, 'Tucson');
+  eq('between them he flies', S.where(at('2026-12-25T09:19:30Z')).stopped, false);
+  // 01:25 UTC: Google's time for London.
+  eq('he is in London at 01:25 UTC', S.where(at('2026-12-25T01:25:30Z')).last.name, 'London');
   eq('he works in any year', S.where(at('2031-12-25T00:00:00Z')).phase, 'flying');
+  eq('Phoenix to Tucson is a flight to the east', S.where(at('2026-12-25T09:19:30Z')).east, true);
+  eq('Tucson to San Diego is a flight to the west', S.where(at('2026-12-25T09:26:00Z')).east, false);
 }
 
 // --- the season ------------------------------------------------------
@@ -139,9 +156,9 @@ const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(
   eq('from December 1 he gets ready', phase('2026-12-01T00:00:00Z'), 'waiting');
   eq('one second before takeoff he still waits', phase('2026-12-24T09:59:59Z'), 'waiting');
   eq('he takes off at 3 AM Arizona time', phase('2026-12-24T10:00:00Z'), 'flying');
-  eq('one second before landing he flies', phase('2026-12-25T11:59:59Z'), 'flying');
-  eq('then he is home', phase('2026-12-25T12:00:00Z'), 'home');
-  eq('a day later he is gone', phase('2026-12-26T12:00:00Z'), 'away');
+  eq('one second before landing he flies', phase('2026-12-25T10:59:59Z'), 'flying');
+  eq('then he is home', phase('2026-12-25T11:00:00Z'), 'home');
+  eq('a day later he is gone', phase('2026-12-26T11:00:00Z'), 'away');
   eq('on New Year he is gone', phase('2027-01-01T00:00:00Z'), 'away');
 }
 
@@ -149,26 +166,26 @@ const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(
 {
   const { S } = load();
   let worst = 0;
-  let before = S.where(at('2026-12-24T12:10:00Z'));
-  for (let t = at('2026-12-24T12:11:00Z'); t < at('2026-12-25T11:59:00Z'); t += 60_000) {
+  let before = S.where(at('2026-12-24T10:00:00Z'));
+  for (let t = at('2026-12-24T10:00:10Z'); t < at('2026-12-25T11:00:00Z'); t += 10_000) {
     const now = S.where(t);
-    worst = Math.max(worst, Math.abs(now.lon - before.lon));
+    worst = Math.max(worst, apart(before, now));
     before = now;
   }
-  // 360 degrees in 24 h is 0.25 degrees in one minute.
-  near('he moves a quarter of a degree each minute, always', worst, 0.25, 0.05);
+  // The fastest hop of Google's route is Easter Island to Cabo San Lucas,
+  // 50 degrees in one minute, which is 8.34 degrees in 10 seconds.
+  eq('he never moves faster than on the fastest hop of the route', worst < 8.4, true);
 }
 
 // --- the countdown to Arizona ----------------------------------------
 {
   const { S } = load();
-  // Tucson, 110.89 W, is the first stop: 24 x 290.89 / 360 = 19.3927 h.
   const eta = (when) => S.arizona(at(when));
-  near('the countdown is to Tucson, the first Arizona stop',
-    eta('2026-12-24T07:23:34Z').inMs, 24 * 3_600_000, 30_000);
+  eq('the countdown is to Phoenix, the first Arizona stop',
+    eta('2026-12-24T09:16:00Z').inMs, 24 * 3_600_000);
   eq('before he comes it says coming', eta('2026-12-24T20:00:00Z').state, 'coming');
-  eq('over Flagstaff it says here', eta('2026-12-25T07:26:00Z').state, 'here');
-  eq('after Phoenix it says been', eta('2026-12-25T07:40:00Z').state, 'been');
+  eq('between Phoenix and Tucson it says here', eta('2026-12-25T09:19:00Z').state, 'here');
+  eq('after Tucson it says been', eta('2026-12-25T09:24:00Z').state, 'been');
   eq('hours and minutes', S.duration(14 * 3_600_000 + 25 * 60_000), '14 h 25 min');
   eq('days when it is days away', S.duration(50 * 3_600_000), '2 days 2 h');
   eq('one day is singular', S.duration(25 * 3_600_000), '1 day 1 h');
@@ -217,7 +234,8 @@ const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(
   eq('the button shows it', env.button.attrs['aria-pressed'], 'true');
   eq('Santa, his trail and the panel are on the map',
     [...env.layers].map((one) => one.kind).sort(), ['marker', 'panel', 'trail']);
-  near('the map goes to him', env.map.center.lng, 0, 0.5);
+  const him = () => env.S.where(clock);
+  near('the map goes to him', env.map.center.lng, him().lon, 0.2);
   eq('the app is told, so its own first fit stays out of the way', took, 1);
   eq('he cannot take a tap meant for a node', env.of('marker').options.interactive, false);
   const icon = env.of('marker').options.icon;
@@ -225,7 +243,7 @@ const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(
   eq('and he is small: no more than 32 px', Math.max(...icon.iconSize) <= 32, true);
   clock += 3_600_000;
   env.tick();
-  near('an hour later the map is 15 degrees further west', env.map.center.lng, -15, 0.5);
+  near('an hour later the map is still on him', env.map.center.lng, him().lon, 0.2);
   env.map.zoom = 6;
   env.tick();
   eq('a zoom the reader chose is kept', env.map.zoom, 6);
@@ -236,10 +254,16 @@ const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(
   clock += 3_600_000;
   env.tick();
   eq('after a drag the map stays where the reader put it', env.map.center.lng, -111.5);
-  near('but Santa still moves', env.of('marker').at[1], -30, 0.5);
+  near('but Santa still moves', env.of('marker').at[1], him().lon, 0.001);
   eq('and he is not followed', santa.isFollowing(), false);
   santa.follow();
-  near('Follow Santa goes back to him', env.map.center.lng, -30, 0.5);
+  near('Follow Santa goes back to him', env.map.center.lng, him().lon, 0.2);
+  clock = at('2026-12-25T09:19:30Z');
+  env.tick();
+  eq('the sleigh turns to face east', env.of('marker').options.icon.className.includes('santa-east'), true);
+  clock = at('2026-12-25T09:26:00Z');
+  env.tick();
+  eq('and back to face west', env.of('marker').options.icon.className.includes('santa-east'), false);
 
   env.button.on.click();
   eq('a second press turns it off', env.settings.get('santa'), 'off');
@@ -284,17 +308,17 @@ const text = (box) => [box.textContent, ...(box.children || []).map(text)].join(
   eq('before takeoff the map stays on the mesh', env.map.views, []);
   eq('and there is no marker to look for', env.of('marker'), undefined);
   const said = text(env.of('panel').box);
-  eq('the panel counts down to takeoff', said.includes('Takes off in 1 h 0 min'), true);
-  eq('and to Arizona', said.includes('Arizona in 22 h 23 min'), true);
+  eq('the panel counts down to takeoff, in Arizona time', /Takes off in 1 h 0 min \(3:00\sAM in Arizona\)/.test(said), true);
+  eq('and to Arizona', /Arizona in 1 day 0 h \(Dec 25, 2:16\sAM\)/.test(said), true);
   eq('and says it is for fun', said.includes('Just for fun'), true);
   clock = at('2026-12-24T14:00:00Z');
   env.tick();
   eq('at takeoff the map starts to follow him', env.map.views.length, 1);
-  clock = at('2026-12-25T12:00:30Z');
+  clock = at('2026-12-25T11:00:30Z');
   env.tick();
   eq('when he lands the marker goes', env.of('marker'), undefined);
   eq('and the map goes back to the mesh', env.map.center.lng, -111.5);
-  clock = at('2026-12-26T12:00:30Z');
+  clock = at('2026-12-26T11:00:30Z');
   env.tick();
   eq('a day later the panel and the timer go too', [env.layers.size, env.timers.size], [0, 0]);
   eq('and the button', env.button.hidden, true);

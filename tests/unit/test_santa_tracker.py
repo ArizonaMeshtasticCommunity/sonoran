@@ -75,6 +75,7 @@ def test_the_controls_start_hidden() -> None:
 def test_the_script_loads_before_the_page_that_uses_it() -> None:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     script = html.index('src="static/santa.js')
+    assert html.index('src="static/vendor/santa/route.js') < script, "it would have no route"
     assert html.index('src="static/settings.js') < script < html.index('src="static/app.js')
 
 
@@ -94,4 +95,14 @@ def test_the_drawing_is_safe_and_is_credited() -> None:
     assert "CC BY 4.0" in drawing.with_name("PROVENANCE.md").read_text(encoding="utf-8")
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     assert "vendor/santa/sleigh-w.svg" in notices
-    assert "Google, CC BY 4.0" in (STATIC / "santa.js").read_text(encoding="utf-8")
+    assert "drawing (CC BY 4.0): Google" in (STATIC / "santa.js").read_text(encoding="utf-8")
+
+
+def test_the_route_holds_places_and_times_and_nothing_else() -> None:
+    """Google's file also has photos and texts. Those are not ours to copy."""
+    route = STATIC / "vendor" / "santa" / "route.js"
+    text = route.read_text(encoding="utf-8")
+    assert route.stat().st_size < 30_000
+    assert "http" not in text.split("*/", 1)[1]
+    provenance = route.with_name("PROVENANCE.md").read_text(encoding="utf-8")
+    assert "562c3e93672b5f6a" in provenance, "the source file is not named by its checksum"
